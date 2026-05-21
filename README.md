@@ -1,0 +1,173 @@
+# Hapa Open Tasks Node
+
+Hapa Open Tasks Node is a local-first task coordination node for the Hapa.ai workspace. It provides a Fastify HTTP API, a browser Kanban UI, a small CLI, a Hypercore append-only event log, and a SQLite projection for queryable task state.
+
+This README distinguishes verified repository facts from inferred ecosystem role. The runtime claims below are based on source review plus the smoke test listed in Verification; do not treat this node as production-deployed unless a current runtime file or launcher proves it is running.
+
+## Verified repository facts
+
+- Package name: `hapa-open-tasks-node` (`package.json`).
+- Language/runtime: Node.js ESM, Node 18+ recommended.
+- Entrypoints:
+  - `npm start` -> `node src/server.js`
+  - `npm test` -> `node --test`
+  - `./hapa-open-tasks` -> imports `src/cli.js`
+- HTTP server: Fastify in `src/server.js`.
+- Web UI: `web/index.html`, served from `/`.
+- Event log: Hypercore under `storage/hypercore` by default.
+- Projection: SQLite database at `storage/open_tasks.db` by default.
+- Runtime discovery file: `artifacts/runtime/open_tasks_node_runtime.json` by default.
+- Self-test: `test/self_test.test.js`; writes JSON reports under `artifacts/self_test/`.
+- Project-local coordination notes: `.mind/Comms/PROTOCOL.md` and `.mind/Comms/NOTES_2026-01-03_CASCADE.md`.
+
+## Inferred Hapa ecosystem role
+
+This node is the Hapa task-truth surface: it turns agent/human work into visible task state, status definitions, references, and append-only events. In the broader Hapa node ecosystem it is most closely related to:
+
+- [[Nodes/Existing/hapa-open-tasks-node|Hapa wiki node profile]] in the global wiki.
+- `/Users/calderwong/Desktop/.Overwatch` as the documented default markdown root and operational status/index surface.
+- Future/adjacent Hapa Telemetry, Agent Registry, and launcher surfaces that can discover or operate this node.
+
+## Requirements
+
+- Node.js 18+ with npm.
+- macOS/Linux shell for the included CLI script.
+- Local filesystem write access for token, runtime, storage, and self-test artifacts.
+
+## Installation
+
+```bash
+cd /Users/calderwong/Desktop/hapa-open-tasks-node
+npm install
+```
+
+## Configuration
+
+Environment variables read by `src/config.js`:
+
+```bash
+# Host and port
+HAPA_OPEN_TASKS_HOST=127.0.0.1      # default loopback host
+HAPA_OPEN_TASKS_PORT=8733           # default port; tests may set 0 for ephemeral
+
+# Authentication
+HAPA_OPEN_TASKS_TOKEN=<token>        # bearer token; if unset, .node_token is created/read
+HAPA_OPEN_TASKS_ALLOW_QUERY_TOKEN=1  # optional; enables ?token= auth, disabled by default
+
+# Storage and discovery
+HAPA_OPEN_TASKS_STORAGE_DIR=./storage
+HAPA_OPEN_TASKS_DB_PATH=./storage/open_tasks.db
+HAPA_OPEN_TASKS_RUNTIME_FILE=./artifacts/runtime/open_tasks_node_runtime.json
+
+# Markdown preview allowlist; comma-separated absolute or relative roots
+HAPA_OPEN_TASKS_MARKDOWN_ROOTS=/Users/calderwong/Desktop/.Overwatch
+```
+
+Security defaults:
+
+- Server binds to `127.0.0.1` by default.
+- Writes require `Authorization: Bearer <token>`.
+- The token is loaded from `HAPA_OPEN_TASKS_TOKEN` or persisted in `.node_token` with mode `0600` when auto-created.
+- Query-string token auth is disabled unless explicitly enabled.
+- Markdown preview is restricted to configured roots and allowed text-like extensions.
+
+## Run commands
+
+```bash
+# Foreground server
+npm start
+
+# CLI help
+./hapa-open-tasks --help
+
+# Daemonized server through CLI
+./hapa-open-tasks start --daemon
+
+# Check daemon status
+./hapa-open-tasks status
+
+# Stop daemon tracked by the runtime file
+./hapa-open-tasks stop
+
+# Run the Node self-test harness
+npm test
+# or
+./hapa-open-tasks self-test
+```
+
+`package.json` currently defines only `start` and `test` npm scripts; use the `./hapa-open-tasks` CLI for `status`, `stop`, and `self-test`.
+
+## Data inputs and outputs
+
+Inputs:
+
+- HTTP JSON requests for tasks, status definitions, and refs.
+- Optional Markdown/text file paths under `HAPA_OPEN_TASKS_MARKDOWN_ROOTS` for preview.
+- Bearer token via auth header or, if explicitly enabled, query string.
+
+Outputs/artifacts:
+
+- Hypercore event log in `storage/hypercore`.
+- SQLite projection in `storage/open_tasks.db`.
+- Runtime discovery JSON in `artifacts/runtime/open_tasks_node_runtime.json`.
+- Self-test JSON reports in `artifacts/self_test/`.
+- `.node_token` for generated local auth token.
+
+These runtime outputs are intentionally ignored by git.
+
+## API surface
+
+Public/read endpoints observed in `src/server.js`:
+
+- `GET /` - static Kanban UI.
+- `GET /health` - health JSON.
+- `GET /v1/capabilities` - service/API/storage metadata.
+- `GET /v1/system` - runtime counters and configured host/port.
+- `GET /v1/events?since=0&limit=200` - projected event rows.
+- `GET /v1/status-definitions` - workflow columns/statuses.
+- `GET /v1/tasks` - list tasks; optional `status` and `kind` query filters.
+- `GET /v1/tasks/:task_id` - fetch one task with refs.
+- `GET /v1/markdown?path=<path>` - read allowed text/Markdown file.
+
+Bearer-token write endpoints:
+
+- `POST /v1/status-definitions` - replace status definitions.
+- `POST /v1/tasks` - create a task.
+- `PATCH /v1/tasks/:task_id` - update kind/title/description/status.
+- `POST /v1/tasks/:task_id/refs` - attach a reference.
+
+No `DELETE /v1/tasks` route was observed during this documentation pass.
+
+## Development and verification
+
+```bash
+npm test
+```
+
+The self-test starts the server on an ephemeral loopback port with temporary storage, checks health, verifies unauthenticated writes fail, creates/updates a task with bearer auth, adds a Markdown ref, checks Markdown preview, verifies `/v1/system`, and confirms SQLite projection state.
+
+If behavior changes, update `test/self_test.test.js` and re-run `npm test`.
+
+## Repository coordination
+
+Follow `.mind/Comms/PROTOCOL.md` when multiple agents are working in this repository. In particular, claim hot files before touching server, database, auth, CLI, UI, or test logic. Documentation-only changes should still leave a short note in `.mind/Comms/` when useful.
+
+## Global wiki links
+
+- Main node profile: `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Nodes/Existing/hapa-open-tasks-node.md`
+- Related operations page: `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Operations/Overwatch Node Registry and Status Board.md`
+
+## License and attribution
+
+Project-level license: MIT under Hapa.ai / Calder Wong. See `LICENSE`.
+
+Third-party dependencies keep their own licenses and notices as distributed by npm; do not remove or overwrite those notices.
+
+Contributors may opt into Bananas work-contribution tracking for attribution. Bananas attribution is optional recognition/accounting metadata for contributed work; it does not change the MIT license grant unless a separate written agreement says otherwise.
+
+## Open risks / sharpening conditions
+
+- `npm test` on 2026-05-21 failed at `test/self_test.test.js:229`: Markdown preview returned HTTP 400 where the test expected 200, after earlier smoke steps succeeded. Treat Markdown preview path allowlisting/canonicalization as unverified until fixed.
+- Runtime status should be verified from a live process or launcher before claiming the node is active in production.
+- Public read access to `/v1/capabilities`, `/v1/system`, `/v1/events`, and task lists is an explicit local-first design choice in current code; revisit before non-loopback exposure.
+- Integration with Hapa Telemetry / Agent Registry is documented as an intended relationship unless a current registry entry is verified.
