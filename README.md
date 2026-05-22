@@ -171,3 +171,11 @@ Contributors may opt into Bananas work-contribution tracking for attribution. Ba
 - Runtime status should be verified from a live process or launcher before claiming the node is active in production.
 - Public read access to `/v1/capabilities`, `/v1/system`, `/v1/events`, and task lists is an explicit local-first design choice in current code; revisit before non-loopback exposure.
 - Integration with Hapa Telemetry / Agent Registry is documented as an intended relationship unless a current registry entry is verified.
+
+<!-- HAPA-README-SCREENSHOT-2026-05-22 -->
+
+## Screenshot
+
+![hapa-open-tasks-node UI screenshot](docs/assets/screenshots/readme-hapa-open-tasks-node.png)
+
+Hapa Open Tasks board UI in static smoke mode.
