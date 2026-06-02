@@ -19,7 +19,7 @@ Hapa Open Tasks Node is the local task-truth campfire for Hapa.ai agents and hum
 
 - Agent/human task JSON through the HTTP API.
 - Status definitions for workflow columns.
-- Markdown/text references from configured allowlisted roots, defaulting to `/Users/calderwong/Desktop/.Overwatch`.
+- Markdown/text references from configured allowlisted roots, defaulting to `${HAPA_SYSTEM_ROOT}/ops/overwatch/overwatch/SOURCE`.
 
 ## Outputs
 
@@ -33,8 +33,8 @@ Hapa Open Tasks Node is the local task-truth campfire for Hapa.ai agents and hum
 
 - Global wiki node profile: [[Nodes/Existing/hapa-open-tasks-node|hapa-open-tasks-node]]
 - Operations registry context: [[Operations/Overwatch Node Registry and Status Board]]
-- Repo path: `/Users/calderwong/Desktop/hapa-open-tasks-node`
-- Overwatch path: `/Users/calderwong/Desktop/.Overwatch`
+- Repo path: `${HAPA_NODE_ROOT}`
+- Overwatch path: `${HAPA_SYSTEM_ROOT}/ops/overwatch/overwatch/SOURCE`
 
 ## Bananas attribution option
 

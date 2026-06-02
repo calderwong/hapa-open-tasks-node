@@ -13,7 +13,7 @@ Files changed:
 - `LICENSE`
 - `package.json`
 - `package-lock.json`
-- `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Nodes/Existing/hapa-open-tasks-node.md`
+- `${HAPA_SYSTEM_ROOT}/canon/wiki/hapa-worldbuilding-wiki/SOURCE/Nodes/Existing/hapa-open-tasks-node.md`
 
 ## Changelog
 

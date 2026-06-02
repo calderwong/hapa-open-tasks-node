@@ -25,7 +25,7 @@ This README distinguishes verified repository facts from inferred ecosystem role
 This node is the Hapa task-truth surface: it turns agent/human work into visible task state, status definitions, references, and append-only events. In the broader Hapa node ecosystem it is most closely related to:
 
 - [[Nodes/Existing/hapa-open-tasks-node|Hapa wiki node profile]] in the global wiki.
-- `/Users/calderwong/Desktop/.Overwatch` as the documented default markdown root and operational status/index surface.
+- `${HAPA_SYSTEM_ROOT}/ops/overwatch/overwatch/SOURCE` as the documented default markdown root and operational status/index surface.
 - Future/adjacent Hapa Telemetry, Agent Registry, and launcher surfaces that can discover or operate this node.
 
 ## Requirements
@@ -37,7 +37,7 @@ This node is the Hapa task-truth surface: it turns agent/human work into visible
 ## Installation
 
 ```bash
-cd /Users/calderwong/Desktop/hapa-open-tasks-node
+cd ${HAPA_NODE_ROOT}
 npm install
 ```
 
@@ -60,7 +60,7 @@ HAPA_OPEN_TASKS_DB_PATH=./storage/open_tasks.db
 HAPA_OPEN_TASKS_RUNTIME_FILE=./artifacts/runtime/open_tasks_node_runtime.json
 
 # Markdown preview allowlist; comma-separated absolute or relative roots
-HAPA_OPEN_TASKS_MARKDOWN_ROOTS=/Users/calderwong/Desktop/.Overwatch
+HAPA_OPEN_TASKS_MARKDOWN_ROOTS=${HAPA_SYSTEM_ROOT}/ops/overwatch/overwatch/SOURCE
 ```
 
 Security defaults:
@@ -154,8 +154,8 @@ Follow `.mind/Comms/PROTOCOL.md` when multiple agents are working in this reposi
 
 ## Global wiki links
 
-- Main node profile: `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Nodes/Existing/hapa-open-tasks-node.md`
-- Related operations page: `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Operations/Overwatch Node Registry and Status Board.md`
+- Main node profile: `${HAPA_SYSTEM_ROOT}/canon/wiki/hapa-worldbuilding-wiki/SOURCE/Nodes/Existing/hapa-open-tasks-node.md`
+- Related operations page: `${HAPA_SYSTEM_ROOT}/canon/wiki/hapa-worldbuilding-wiki/SOURCE/Operations/Overwatch Node Registry and Status Board.md`
 
 ## License and attribution
 
@@ -192,7 +192,7 @@ Local task-management and Kanban node for Hapa operational work, cross-agent TOD
 ### Current status
 
 - Status: **active task node**.
-- Local source root: `/Users/calderwong/Desktop/hapa-open-tasks-node`.
+- Local source root: `${HAPA_NODE_ROOT}`.
 - This README is intended to be useful to both human operators and future agents: it should explain what the node is for, what it consumes, what it emits, how it connects to other Hapa nodes, and what should stay out of git.
 
 ### Inputs
@@ -211,16 +211,16 @@ Local task-management and Kanban node for Hapa operational work, cross-agent TOD
 
 ### Related Hapa nodes
 
-- [Hapa AG / Dev Proto](file:///Users/calderwong/Desktop/hapa-dev-proto) — Primary local-first app; many nodes feed it cards, assets, chat, debug, or projection data.
-- [Hapa Worldbuilding Wiki](file:///Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki) — Canonical Markdown graph for lore, nodes, names, cards, systems, and provenance.
-- [Overwatch](file:///Users/calderwong/Desktop/.Overwatch) — Operations map: inventory, source index, task inbox, protocols, and runbooks.
-- [Hapa Telemetry Node](file:///Users/calderwong/Desktop/hapa-telemetry-node) — Discovery/monitoring hub for node health, capabilities, launchers, and relationships.
-- [Hapa Keys Node](file:///Users/calderwong/Desktop/hapa-keys-node) — Local key vault used by authenticated nodes and tools.
-- [Hapa Lore Node](file:///Users/calderwong/Desktop/hapa-lore-node) — Chronicle/canon service for daily progress, lore, and searchable wisdom.
-- [Hapa Anvil Node](file:///Users/calderwong/Desktop/hapa-anvil-node) — Card standardization/evaluation/forge node for turning raw card ideas into usable artifacts.
-- [Hapa Janus World Node](file:///Users/calderwong/Desktop/hapa-janus-world-node) — World-state truth kernel and event tape for Janus/desktop simulation work.
-- [Hapa MLX Station](file:///Users/calderwong/hapa-mlx-station) — Apple Silicon media-generation station that produces visual/audio assets for cards, wiki, and production runs.
-- [Hapa Lance Node](file:///Users/calderwong/Desktop/hapa-lance-node) — Local indexing/projection layer for cards, wiki chunks, embeddings, and multimodal records.
+- [Hapa AG / Dev Proto](hapa://node/hapa-dev-proto) — Primary local-first app; many nodes feed it cards, assets, chat, debug, or projection data.
+- [Hapa Worldbuilding Wiki](hapa://node/hapa-worldbuilding-wiki) — Canonical Markdown graph for lore, nodes, names, cards, systems, and provenance.
+- [Overwatch](hapa://node/overwatch) — Operations map: inventory, source index, task inbox, protocols, and runbooks.
+- [Hapa Telemetry Node](hapa://node/hapa-telemetry-node) — Discovery/monitoring hub for node health, capabilities, launchers, and relationships.
+- [Hapa Keys Node](hapa://node/hapa-keys-node) — Local key vault used by authenticated nodes and tools.
+- [Hapa Lore Node](hapa://node/hapa-lore-node) — Chronicle/canon service for daily progress, lore, and searchable wisdom.
+- [Hapa Anvil Node](hapa://node/hapa-anvil-node) — Card standardization/evaluation/forge node for turning raw card ideas into usable artifacts.
+- [Hapa Janus World Node](hapa://node/hapa-janus-world-node) — World-state truth kernel and event tape for Janus/desktop simulation work.
+- [Hapa MLX Station](hapa://node/hapa-mlx-station) — Apple Silicon media-generation station that produces visual/audio assets for cards, wiki, and production runs.
+- [Hapa Lance Node](hapa://node/hapa-lance-node) — Local indexing/projection layer for cards, wiki chunks, embeddings, and multimodal records.
 
 ### Operating contract
 
