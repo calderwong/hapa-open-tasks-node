@@ -167,7 +167,7 @@ Contributors may opt into Bananas work-contribution tracking for attribution. Ba
 
 ## Open risks / sharpening conditions
 
-- `npm test` on 2026-05-21 failed at `test/self_test.test.js:229`: Markdown preview returned HTTP 400 where the test expected 200, after earlier smoke steps succeeded. Treat Markdown preview path allowlisting/canonicalization as unverified until fixed.
+- `npm test` on 2026-05-31 passes the Markdown preview self-test, including temp-root path canonicalization on macOS.
 - Runtime status should be verified from a live process or launcher before claiming the node is active in production.
 - Public read access to `/v1/capabilities`, `/v1/system`, `/v1/events`, and task lists is an explicit local-first design choice in current code; revisit before non-loopback exposure.
 - Integration with Hapa Telemetry / Agent Registry is documented as an intended relationship unless a current registry entry is verified.

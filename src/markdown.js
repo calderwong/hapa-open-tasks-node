@@ -26,7 +26,8 @@ export async function readAllowedTextFile({ requestedPath, roots, maxBytes = DEF
   const absRequested = path.resolve(requestedPath);
   const realPath = await fs.realpath(absRequested);
 
-  const allowed = roots.some((root) => {
+  const realRoots = await Promise.all(roots.map(async (root) => fs.realpath(path.resolve(root))));
+  const allowed = realRoots.some((root) => {
     const r = path.resolve(root);
     return realPath === r || realPath.startsWith(r + path.sep);
   });
@@ -50,5 +51,5 @@ export async function readAllowedTextFile({ requestedPath, roots, maxBytes = DEF
   }
 
   const content = await fs.readFile(realPath, 'utf8');
-  return { path: realPath, content };
+  return { path: absRequested, real_path: realPath, content };
 }
