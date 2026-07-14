@@ -78,21 +78,21 @@ Security defaults:
 npm start
 
 # CLI help
-./hapa-open-tasks --help
+node hapa-open-tasks --help
 
 # Daemonized server through CLI
-./hapa-open-tasks start --daemon
+node hapa-open-tasks start --daemon
 
 # Check daemon status
-./hapa-open-tasks status
+node hapa-open-tasks status
 
 # Stop daemon tracked by the runtime file
-./hapa-open-tasks stop
+node hapa-open-tasks stop
 
 # Run the Node self-test harness
 npm test
 # or
-./hapa-open-tasks self-test
+node hapa-open-tasks self-test
 ```
 
 `package.json` currently defines only `start` and `test` npm scripts; use the `./hapa-open-tasks` CLI for `status`, `stop`, and `self-test`.
