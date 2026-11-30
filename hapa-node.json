@@ -1,4 +1,7 @@
 {
+  "id": "hapa-open-tasks-node",
+  "name": "Hapa Open Tasks Node",
+  "intention": "Loopback task-truth node with append-only Hypercore events, SQLite task projection, Fastify API, browser Kanban UI, and local CLI.",
   "node_type": "hapa-open-tasks-node",
   "display_name": "Hapa Open Tasks Node",
   "description": "Loopback task-truth node with append-only Hypercore events, SQLite task projection, Fastify API, browser Kanban UI, and local CLI.",
