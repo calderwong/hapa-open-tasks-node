@@ -1,6 +1,7 @@
 node_modules/
 storage/
 artifacts/
+graphify-out/
 .node_token
 *.db
 *.db-wal

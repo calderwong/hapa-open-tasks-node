@@ -252,3 +252,5 @@ Local task-management and Kanban node for Hapa operational work, cross-agent TOD
 
 [Open the Hapa Node Atlas demo](https://calderwong.github.io/hapa-node-atlas/)
 <!-- HAPA_NODE_ATLAS_DEMO:END -->
+
+See the [interface contract](docs/INTERFACES.md) for local setup and behavior.

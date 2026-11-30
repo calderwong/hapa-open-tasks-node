@@ -1,0 +1,14 @@
+{
+  "node_type": "hapa-open-tasks-node",
+  "display_name": "Hapa Open Tasks Node",
+  "description": "Loopback task-truth node with append-only Hypercore events, SQLite task projection, Fastify API, browser Kanban UI, and local CLI.",
+  "default_port": 8733,
+  "auth_type": "loopback_bearer_for_writes",
+  "launch_config": {"command": "npm start", "cwd": "${HAPA_NODE_ROOT}"},
+  "capabilities": ["task-truth", "append-only-events", "task-projection", "kanban-ui", "markdown-preview", "status-definitions"],
+  "endpoints": {"health": "/health", "capabilities": "/v1/capabilities", "system": "/v1/system", "tasks": "/v1/tasks", "events": "/v1/events", "markdown": "/v1/markdown"},
+  "cli": {"command": "node hapa-open-tasks", "entry": "hapa-open-tasks", "self_test": "node hapa-open-tasks self-test"},
+  "ui": {"entry": "web/index.html", "route": "/", "scope": "local Kanban and task inspection"},
+  "parity": {"api": true, "cli": true, "ui": true, "scope": "Task identity and append-only event truth are shared across Fastify API, local CLI, and browser Kanban; writes require bearer auth."},
+  "docs": {"readme": "README.md", "agents": "AGENTS.md", "interfaces": "docs/INTERFACES.md", "connectivity": "docs/HAPA_CONNECTIVITY.md"}
+}
