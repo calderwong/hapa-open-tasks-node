@@ -9,6 +9,8 @@ The [Fastify service](../src/server.js) stores append-only task events in Hyperc
 | API | `GET /capabilities`, protected `/v1/` routes | Send a bearer in the authorization header for integrations. No URL credentials. |
 | CLI | `node hapa-open-tasks` | Local lifecycle commands and isolated self-test. No per-task editing commands. |
 
+See [capabilities and verification coverage](FEATURE_PARITY.md) for individual task operations.
+
 ## Browser session
 
 1. The page sends an empty `POST /v1/session/first-party` with `X-Hapa-Intent: first-party-session`. The [access gate](../src/auth.js) checks the literal loopback bind and socket, exact Host and Origin including any nondefault port, and `Sec-Fetch-Site: same-origin`. A hostname alias or wildcard bind cannot establish a session.
