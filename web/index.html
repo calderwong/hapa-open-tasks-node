@@ -333,7 +333,6 @@
         <div id="countsPill" class="pill hidden"></div>
       </div>
       <div class="row" style="min-width: 320px; flex: 1; justify-content: flex-end">
-        <input id="tokenInput" type="password" placeholder="Write token (optional for read)" style="max-width: 360px" />
         <button class="btn" id="refreshBtn">Refresh</button>
         <button class="btn primary" id="newTaskBtn">New Task</button>
         <button class="btn" id="editStatusesBtn">Edit Statuses</button>
@@ -434,7 +433,7 @@
           </div>
 
           <div id="statusEditorPanel" class="split hidden">
-            <div class="notice">Posting status definitions requires the write token.</div>
+            <div class="notice">Saving replaces the board’s status definitions.</div>
             <div>
               <label>Status definitions JSON</label>
               <textarea id="statusEditor" class="mono" spellcheck="false"></textarea>
@@ -448,18 +447,19 @@
       </aside>
     </main>
 
-    <script>
+    <script type="module">
+      import { createTaskClient } from './session.js';
+
+      // Remove the previous version's credential without reading it.
+      try { localStorage.removeItem('hapa_open_tasks_dev_token_v1'); } catch {}
+      const api = createTaskClient();
       const state = {
-        token: '',
         statuses: [],
         tasks: [],
         selectedTaskId: null,
         lastMarkdownPath: null,
         system: null
       };
-
-      const isLocalDev = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-      const TOKEN_STORAGE_KEY = 'hapa_open_tasks_dev_token_v1';
 
       function $(id) {
         return document.getElementById(id);
@@ -469,42 +469,6 @@
         const el = $('notice');
         el.textContent = text;
         el.className = 'notice' + (kind === 'bad' ? ' bad' : kind === 'good' ? ' good' : '');
-      }
-
-      function normalizeToken(t) {
-        return String(t || '').trim().replace(/^Bearer\s+/i, '');
-      }
-
-      function getAuthHeaders() {
-        const headers = {};
-        if (state.token) headers.Authorization = `Bearer ${state.token}`;
-        return headers;
-      }
-
-      async function api(path, opts = {}) {
-        const method = opts.method || 'GET';
-        const headers = { ...(opts.headers || {}) };
-        if (opts.auth) Object.assign(headers, getAuthHeaders());
-        if (opts.json !== undefined) headers['Content-Type'] = 'application/json';
-
-        const res = await fetch(path, {
-          method,
-          headers,
-          body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined
-        });
-
-        const text = await res.text();
-        let data;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          data = { ok: false, error: text };
-        }
-
-        if (!res.ok) {
-          throw new Error(data?.error || `HTTP ${res.status}`);
-        }
-        return data;
       }
 
       function showPanel(panelId) {
@@ -518,7 +482,7 @@
         selectEl.innerHTML = statuses
           .slice()
           .sort((a, b) => (a.order_index || 0) - (b.order_index || 0))
-          .map((s) => `<option value="${s.status_key}">${s.name}</option>`)
+          .map((s) => `<option value="${escapeHtml(s.status_key)}">${escapeHtml(s.name)}</option>`)
           .join('');
       }
 
@@ -538,19 +502,19 @@
           .map((s) => {
             const list = tasksByStatus.get(s.status_key) || [];
             return `
-              <div class="col" data-status="${s.status_key}">
+              <div class="col" data-status="${escapeHtml(s.status_key)}">
                 <div class="col-head">
                   <div class="col-title">
-                    <span class="dot" style="background:${s.color || 'var(--muted)'}"></span>
+                    <span class="dot" style="background:${/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s.color) ? s.color : 'var(--muted)'}"></span>
                     <span>${escapeHtml(s.name)}</span>
                   </div>
                   <div class="count">${list.length}</div>
                 </div>
-                <div class="col-body" data-drop="${s.status_key}">
+                <div class="col-body" data-drop="${escapeHtml(s.status_key)}">
                   ${list
                     .map(
                       (t) => `
-                    <div class="card" draggable="true" data-task="${t.task_id}">
+                    <div class="card" draggable="true" data-task="${escapeHtml(t.task_id)}">
                       <div class="card-title">${escapeHtml(t.title)}</div>
                       <div class="card-meta">
                         <span class="mono">${escapeHtml(t.kind)}</span>
@@ -695,7 +659,7 @@
         };
 
         try {
-          const resp = await api(`/v1/tasks/${task.task_id}`, { method: 'PATCH', auth: true, json: patch });
+          const resp = await api(`/v1/tasks/${task.task_id}`, { method: 'PATCH', json: patch });
           const updated = resp.task;
           state.tasks = state.tasks.map((t) => (t.task_id === updated.task_id ? updated : t));
           renderBoard();
@@ -711,7 +675,7 @@
         if (task.status_key === statusKey) return;
 
         try {
-          const resp = await api(`/v1/tasks/${taskId}`, { method: 'PATCH', auth: true, json: { status_key: statusKey } });
+          const resp = await api(`/v1/tasks/${taskId}`, { method: 'PATCH', json: { status_key: statusKey } });
           const updated = resp.task;
           state.tasks = state.tasks.map((t) => (t.task_id === updated.task_id ? updated : t));
           renderBoard();
@@ -738,7 +702,7 @@
         };
 
         try {
-          const resp = await api('/v1/tasks', { method: 'POST', auth: true, json: payload });
+          const resp = await api('/v1/tasks', { method: 'POST', json: payload });
           state.tasks.push(resp.task);
           renderBoard();
           setNotice('Created.', 'good');
@@ -763,7 +727,6 @@
         try {
           await api(`/v1/tasks/${task.task_id}/refs`, {
             method: 'POST',
-            auth: true,
             json: { kind: 'markdown', path: p, label: $('refLabel').value }
           });
           $('refPath').value = '';
@@ -806,7 +769,7 @@
         }
 
         try {
-          await api('/v1/status-definitions', { method: 'POST', auth: true, json: { statuses } });
+          await api('/v1/status-definitions', { method: 'POST', json: { statuses } });
           await refreshAll();
           showPanel(null);
           setNotice('Status definitions updated.', 'good');
@@ -816,6 +779,7 @@
       }
 
       async function refreshAll() {
+        $('statusPill').textContent = 'Connecting…';
         try {
           const [system, statusesResp, tasksResp] = await Promise.all([
             api('/v1/system'),
@@ -842,30 +806,11 @@
         }
       }
 
-      function loadTokenFromStorage() {
-        if (!isLocalDev) return;
-        const saved = localStorage.getItem(TOKEN_STORAGE_KEY);
-        if (saved) {
-          state.token = normalizeToken(saved);
-          $('tokenInput').value = state.token;
-        }
-      }
-
-      function persistTokenToStorage() {
-        if (!isLocalDev) return;
-        if (state.token) localStorage.setItem(TOKEN_STORAGE_KEY, state.token);
-      }
-
-      $('tokenInput').addEventListener('input', () => {
-        state.token = normalizeToken($('tokenInput').value);
-        persistTokenToStorage();
-      });
-
       $('refreshBtn').addEventListener('click', refreshAll);
 
       $('newTaskBtn').addEventListener('click', () => {
         showPanel('newTaskPanel');
-        setNotice('Creating a new task requires the write token.', null);
+        setNotice('Enter a title and choose a status.', null);
       });
 
       $('createTaskBtn').addEventListener('click', createTask);
@@ -892,12 +837,6 @@
 
       document.addEventListener('DOMContentLoaded', async () => {
         $('baseUrlPill').textContent = window.location.origin;
-
-        loadTokenFromStorage();
-
-        if (isLocalDev && !state.token) {
-          setNotice('Write token is stored in .node_token (optional for read).', null);
-        }
 
         await refreshAll();
       });

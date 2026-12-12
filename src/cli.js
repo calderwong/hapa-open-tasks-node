@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { loadConfig } from './config.js';
+import { getRepoRoot, loadConfig } from './config.js';
 
 function usage() {
   console.log('hapa-open-tasks <command>');
@@ -161,7 +161,6 @@ async function cmdStart(config, { daemon }) {
     }
     console.log(`Started (PID: ${started.pid})`);
     console.log(`URL: ${started.base_url}`);
-    console.log(`Token: ${config.token}`);
     return;
   }
 
@@ -267,6 +266,11 @@ async function main() {
     process.exit(0);
   }
 
+  if (command === 'self-test' || command === 'selftest') {
+    // The isolated fixture owns its credentials. Do not open the operator token.
+    process.exit(await cmdSelfTest({ repoRoot: getRepoRoot() }));
+  }
+
   applyEnvOverrides(flags);
   const config = loadConfig();
 
@@ -283,11 +287,6 @@ async function main() {
   if (command === 'status') {
     await cmdStatus(config);
     return;
-  }
-
-  if (command === 'self-test' || command === 'selftest') {
-    const code = await cmdSelfTest(config);
-    process.exit(code);
   }
 
   usage();

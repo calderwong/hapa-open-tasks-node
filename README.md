@@ -54,7 +54,6 @@ HAPA_OPEN_TASKS_PORT=8733           # default port; tests may set 0 for ephemera
 
 # Authentication
 HAPA_OPEN_TASKS_TOKEN=<token>        # bearer token; if unset, .node_token is created/read
-HAPA_OPEN_TASKS_ALLOW_QUERY_TOKEN=1  # optional; enables ?token= auth, disabled by default
 
 # Storage and discovery
 HAPA_OPEN_TASKS_STORAGE_DIR=./storage
@@ -68,10 +67,16 @@ HAPA_OPEN_TASKS_MARKDOWN_ROOTS=${HAPA_SYSTEM_ROOT}/ops/overwatch/overwatch/SOURC
 Security defaults:
 
 - Server binds to `127.0.0.1` by default.
-- Writes require `Authorization: Bearer <token>`.
+- API reads and writes require `Authorization: Bearer <token>`. Health and the static UI remain public. The local browser uses a first-party session.
 - The token is loaded from `HAPA_OPEN_TASKS_TOKEN` or persisted in `.node_token` with mode `0600` when auto-created.
-- Query-string token auth is disabled unless explicitly enabled.
+- URL tokens are rejected. The old query-token setting no longer enables them. Use an authorization header for integrations.
 - Markdown preview is restricted to configured roots and allowed text-like extensions.
+
+### Browser and integration upgrade
+
+Open the board at the configured literal loopback address, normally `http://127.0.0.1:8733/`. The page establishes its session automatically. It removes the former local-storage entry without reading it. A blocked session needs the exact loopback host and port. The browser never needs an API token.
+
+Existing clients that read tasks, references, event history, capabilities or system state without a credential must switch to bearer headers. Check a rejected write against the current task before trying again after an uncertain result. See the [interface and recovery contract](docs/INTERFACES.md).
 
 ## Run commands
 
@@ -105,7 +110,7 @@ Inputs:
 
 - HTTP JSON requests for tasks, status definitions, and refs.
 - Optional Markdown/text file paths under `HAPA_OPEN_TASKS_MARKDOWN_ROOTS` for preview.
-- Bearer token via auth header or, if explicitly enabled, query string.
+- A bearer header for API clients or a first-party session for the browser. Browser mutations also need CSRF protection.
 
 Outputs/artifacts:
 
@@ -119,11 +124,15 @@ These runtime outputs are intentionally ignored by git.
 
 ## API surface
 
-Public/read endpoints observed in `src/server.js`:
+Public routes and local session setup
 
 - `GET /` - static Kanban UI.
 - `GET /health` - health JSON.
-- `GET /v1/capabilities` - service/API/storage metadata.
+- `POST /v1/session/first-party` - same-origin browser session only.
+
+Authenticated reads
+
+- `GET /v1/capabilities` - service/API/storage metadata. `GET /capabilities` is an authenticated bearer alias for integrations.
 - `GET /v1/system` - runtime counters and configured host/port.
 - `GET /v1/events?since=0&limit=200` - projected event rows.
 - `GET /v1/status-definitions` - workflow columns/statuses.
@@ -131,7 +140,7 @@ Public/read endpoints observed in `src/server.js`:
 - `GET /v1/tasks/:task_id` - fetch one task with refs.
 - `GET /v1/markdown?path=<path>` - read allowed text/Markdown file.
 
-Bearer-token write endpoints:
+Authenticated writes
 
 - `POST /v1/status-definitions` - replace status definitions.
 - `POST /v1/tasks` - create a task.
@@ -148,7 +157,9 @@ npm test
 
 The self-test starts the server on an ephemeral loopback port with temporary storage, checks health, verifies unauthenticated writes fail, creates/updates a task with bearer auth, adds a Markdown ref, checks Markdown preview, verifies `/v1/system`, and confirms SQLite projection state.
 
-If behavior changes, update `test/self_test.test.js` and re-run `npm test`.
+The [session suite](test/session.test.js) checks origin restrictions, expiry, CSRF, simultaneous recovery and the rejection of ambiguous retries. The isolated server fixture uses a browser-equivalent transport. A real browser walkthrough and live-service migration remain separate checks.
+
+If behavior changes, update the affected fixtures and run `npm test`.
 
 ## Repository coordination
 
@@ -171,7 +182,7 @@ Contributors may opt into Bananas work-contribution tracking for attribution. Ba
 
 - `npm test` on 2026-05-31 passes the Markdown preview self-test, including temp-root path canonicalization on macOS.
 - Runtime status should be verified from a live process or launcher before claiming the node is active in production.
-- Public read access to `/v1/capabilities`, `/v1/system`, `/v1/events`, and task lists is an explicit local-first design choice in current code; revisit before non-loopback exposure.
+- The local browser session trusts access to this machine and origin. It provides no independent per-user authorization. Keep the service on a trusted loopback host.
 - Integration with Hapa Telemetry / Agent Registry is documented as an intended relationship unless a current registry entry is verified.
 
 <!-- HAPA-README-SCREENSHOT-2026-05-22 -->
@@ -180,7 +191,7 @@ Contributors may opt into Bananas work-contribution tracking for attribution. Ba
 
 ![hapa-open-tasks-node UI screenshot](docs/assets/screenshots/readme-hapa-open-tasks-node.png)
 
-Hapa Open Tasks board UI in static smoke mode.
+Historical static smoke screenshot. The current interface has no token field.
 
 
 <!-- HAPA-README-QUALITY-PASS-2026-05-22 -->

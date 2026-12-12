@@ -26,7 +26,9 @@
 
 ## Safe Edit Boundaries
 
-- Keep write routes bearer-token protected and loopback-first.
+- Keep health and the static shell public. Require bearer headers on protected API calls. The local browser uses a bounded, same-origin HttpOnly session and CSRF protection on writes. See [the access contract](docs/INTERFACES.md).
+- Never place credentials in URLs, logs, runtime receipts, HTML or browser storage. Keep typed session rejection before task dispatch. Never replay an uncertain mutation.
+- Test against synthetic storage. Preserve existing clients by documenting the private read migration. Do not restart a running node for a source check.
 - Do not commit `.node_token`, `.env`, Hypercore storage, SQLite projections, runtime files, self-test artifacts, or local task snapshots.
 - Preserve append-only event semantics; task projection changes should be replayable from the log.
 - Treat Markdown preview roots as a security boundary and keep path canonicalization strict.
@@ -52,7 +54,7 @@
 
 ```bash
 npm test
-./hapa-open-tasks self-test
+node hapa-open-tasks self-test
 ```
 
 If the Markdown preview test fails, keep the repo in warning state and record the exact failure in the Quest board.
