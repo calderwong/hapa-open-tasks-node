@@ -1,5 +1,7 @@
 # Hapa Open Tasks Node
 
+[Interface coverage and verification](docs/FEATURE_PARITY.md)
+
 Hapa Open Tasks Node is a local-first task coordination node for the Hapa.ai workspace. It provides a Fastify HTTP API, a browser Kanban UI, a small CLI, a Hypercore append-only event log, and a SQLite projection for queryable task state.
 
 This README distinguishes verified repository facts from inferred ecosystem role. The runtime claims below are based on source review plus the smoke test listed in Verification; do not treat this node as production-deployed unless a current runtime file or launcher proves it is running.
