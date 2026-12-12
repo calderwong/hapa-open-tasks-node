@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -9,6 +11,7 @@ import test from 'node:test';
 import Database from 'better-sqlite3';
 
 import { getRepoRoot } from '../src/config.js';
+import { createTaskClient } from '../web/session.js';
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -23,9 +26,9 @@ function loadRuntime(runtimeFilePath) {
   }
 }
 
-async function waitForRuntime(runtimeFilePath, timeoutMs = 8000) {
+async function waitForRuntime(runtimeFilePath, child, timeoutMs = 8000) {
   const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
+  while (Date.now() - start < timeoutMs && child.exitCode === null && !child.signalCode) {
     const runtime = loadRuntime(runtimeFilePath);
     if (runtime && runtime.base_url) return runtime;
     await sleep(150);
@@ -51,24 +54,19 @@ async function fetchJson(url, { timeoutMs = 4000, ...opts } = {}) {
   }
 }
 
-function safeTail(s, maxChars = 4000) {
-  if (!s) return '';
-  if (s.length <= maxChars) return s;
-  return s.slice(s.length - maxChars);
-}
-
-async function waitForExit(child, timeoutMs = 8000) {
-  if (!child || child.exitCode !== null) return;
-
-  await Promise.race([
-    new Promise((resolve) => {
-      child.once('exit', resolve);
-    }),
-    (async () => {
-      await sleep(timeoutMs);
-      throw new Error('Timed out waiting for server process to exit');
-    })()
-  ]);
+async function stopFixture(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    const exit = once(child, 'exit', { signal: AbortSignal.timeout(6000) });
+    child.kill(signal);
+    try {
+      await exit;
+      return;
+    } catch (err) {
+      if (err.name !== 'AbortError' || signal === 'SIGKILL') throw err;
+      if (child.exitCode !== null || child.signalCode !== null) return;
+    }
+  }
 }
 
 function normalizeIsoForFilename(iso) {
@@ -90,11 +88,14 @@ test('hapa-open-tasks-node self test', async () => {
   const markdownFilePath = path.join(markdownRoot, 'note.md');
   fs.writeFileSync(markdownFilePath, '# Self Test\n\nHello from self test.\n', 'utf8');
 
-  const token = `self_test_${Date.now()}`;
+  const token = randomBytes(32).toString('hex');
   const dbPath = path.join(storageDir, 'open_tasks.db');
 
   const env = {
-    ...process.env,
+    PATH: path.dirname(process.execPath),
+    HOME: tempDir,
+    TMPDIR: tempDir,
+    HAPA_OPEN_TASKS_ALLOW_QUERY_TOKEN: '1', // Retired flag cannot re-enable URL credentials.
     HAPA_OPEN_TASKS_HOST: '127.0.0.1',
     HAPA_OPEN_TASKS_PORT: '0',
     HAPA_OPEN_TASKS_TOKEN: token,
@@ -133,9 +134,7 @@ test('hapa-open-tasks-node self test', async () => {
       fs.mkdirSync(reportDir, { recursive: true });
       const payload = {
         ...report,
-        finished_at: new Date().toISOString(),
-        stdout_tail: safeTail(stdout),
-        stderr_tail: safeTail(stderr)
+        finished_at: new Date().toISOString()
       };
       fs.writeFileSync(reportPathLatest, JSON.stringify(payload, null, 2), 'utf8');
       fs.writeFileSync(reportPathTimestamped, JSON.stringify(payload, null, 2), 'utf8');
@@ -152,17 +151,19 @@ test('hapa-open-tasks-node self test', async () => {
     });
 
     child.stdout.on('data', (d) => {
-      stdout += d.toString();
+      stdout = (stdout + d.toString()).slice(-16_384);
     });
     child.stderr.on('data', (d) => {
-      stderr += d.toString();
+      stderr = (stderr + d.toString()).slice(-16_384);
     });
 
     report.steps.push({ step: 'spawn', ts: new Date().toISOString() });
 
-    const runtime = await waitForRuntime(runtimeFilePath, 8000);
-    assert(runtime, 'runtime file created');
+    const runtime = await waitForRuntime(runtimeFilePath, child);
+    const failure = /\b(?:E[A-Z_]{3,32}|MODULE_NOT_FOUND)\b/.exec(stderr)?.[0] || 'no runtime receipt';
+    assert(runtime, 'Isolated test server startup failed: ' + failure);
 
+    assert(!JSON.stringify(runtime).includes(token) && !('token_file' in runtime));
     report.runtime = runtime;
     report.base_url = runtime.base_url;
 
@@ -188,6 +189,23 @@ test('hapa-open-tasks-node self test', async () => {
       'content-type': 'application/json'
     };
 
+    const get = (path, headers = {}) => fetchJson(runtime.base_url + path, { headers });
+    for (const route of ['/capabilities', '/v1/capabilities', '/v1/system', '/v1/tasks',
+      '/v1/tasks/example', '/v1/events', '/v1/status-definitions', '/v1/markdown']) {
+      assert.equal((await get(route)).status, 401, route);
+    }
+    assert.equal((await get('/v1/tasks?token=' + token)).status, 400);
+    const caps = await get('/capabilities', authHeaders);
+    assert.equal(caps.json?.open_read, false);
+    assert.equal((await get('/v1/capabilities', authHeaders)).status, 200);
+    const shell = await get('/');
+    assert.equal(shell.status, 200);
+    assert.equal((await get('/session.js')).status, 200);
+    assert.match(shell.text, /import \{ createTaskClient \} from '\.\/session\.js'/);
+    assert.doesNotMatch(shell.text, /tokenInput|Authorization/);
+    assert(![shell.text, health.text, caps.text].some(value => value.includes(token)));
+    report.steps.push({ step: 'private_reads_and_public_health', ts: new Date().toISOString() });
+
     const created = await fetchJson(`${runtime.base_url}/v1/tasks`, {
       method: 'POST',
       headers: authHeaders,
@@ -202,6 +220,42 @@ test('hapa-open-tasks-node self test', async () => {
     report.task_id = taskId;
 
     report.steps.push({ step: 'task_created', ts: new Date().toISOString(), task_id: taskId });
+
+    // Browser-equivalent transport with a private cookie jar. The page code
+    // itself receives no Set-Cookie value and supplies no API credential.
+    let cookie;
+    let csrf;
+    const browser = createTaskClient(async (route, opts) => {
+      const headers = { ...opts.headers, 'sec-fetch-site': 'same-origin' };
+      if (opts.method !== 'GET') headers.origin = runtime.base_url;
+      if (cookie) headers.cookie = cookie;
+      const response = await fetch(runtime.base_url + route, { ...opts, headers, signal: AbortSignal.timeout(4000) });
+      const issued = response.headers.get('set-cookie');
+      if (issued) {
+        assert(issued.includes('HttpOnly') && issued.includes('SameSite=Strict'));
+        cookie = issued.split(';')[0];
+      }
+      const value = await response.text();
+      if (route === '/v1/session/first-party') {
+        assert(cookie && !value.includes(token) && !value.includes(cookie.split('=')[1]));
+        csrf = JSON.parse(value).csrf;
+      }
+      return new Response(value, { status: response.status });
+    });
+    const detail = await browser('/v1/tasks/' + taskId);
+    assert.equal(detail.task.task_id, taskId);
+    const before = await browser('/v1/system');
+    const rejected = await fetchJson(runtime.base_url + '/v1/tasks/' + taskId, {
+      method: 'PATCH', headers: { origin: runtime.base_url, cookie, 'sec-fetch-site': 'same-origin',
+        'x-hapa-intent': 'open-tasks-ui', 'content-type': 'application/json' },
+      body: JSON.stringify({ status_key: 'DONE' })
+    });
+    assert.equal(rejected.status, 403);
+    assert.equal((await browser('/v1/system')).event_log_length, before.event_log_length);
+    const changed = await browser('/v1/tasks/' + taskId, { method: 'PATCH', json: { status_key: 'IN_PROGRESS' } });
+    assert.equal(changed.task.status_key, 'IN_PROGRESS');
+    assert.equal((await browser('/v1/system')).event_log_length, before.event_log_length + 1);
+    report.steps.push({ step: 'browser_session_and_csrf_before_append', ts: new Date().toISOString() });
 
     const updated = await fetchJson(`${runtime.base_url}/v1/tasks/${taskId}`, {
       method: 'PATCH',
@@ -225,16 +279,17 @@ test('hapa-open-tasks-node self test', async () => {
 
     report.steps.push({ step: 'ref_added', ts: new Date().toISOString(), path: markdownFilePath });
 
-    const markdown = await fetchJson(`${runtime.base_url}/v1/markdown?path=${encodeURIComponent(markdownFilePath)}`);
+    const markdown = await get(`/v1/markdown?path=${encodeURIComponent(markdownFilePath)}`, authHeaders);
     assert.equal(markdown.status, 200);
     assert.equal(markdown.json?.ok, true);
     assert.equal(markdown.json?.path, markdownFilePath);
 
     report.steps.push({ step: 'markdown_preview', ts: new Date().toISOString() });
 
-    const system = await fetchJson(`${runtime.base_url}/v1/system`);
+    const system = await get('/v1/system', authHeaders);
     assert.equal(system.status, 200);
     assert.equal(system.json?.ok, true);
+    assert.equal(system.json.port, runtime.port);
 
     report.system = system.json;
     assert(Number.isFinite(system.json?.event_log_length));
@@ -251,25 +306,21 @@ test('hapa-open-tasks-node self test', async () => {
 
     report.steps.push({ step: 'sqlite_projection', ts: new Date().toISOString() });
 
+    assert(![token, csrf, cookie.split('=')[1]].some(value => !value || (stdout + stderr).includes(value)));
     report.ok = true;
   } catch (err) {
     report.errors.push(String(err?.stack || err));
     throw err;
   } finally {
     try {
-      if (child && child.exitCode === null) {
-        child.kill('SIGTERM');
-        await waitForExit(child, 8000);
-      }
-    } catch (err) {
-      report.errors.push(String(err?.message || err));
-    }
-
-    writeReport();
-
-    try {
+      await stopFixture(child);
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {
+    } catch (err) {
+      report.ok = false;
+      report.errors.push(String(err?.message || err));
+      throw err;
+    } finally {
+      writeReport();
     }
   }
 });

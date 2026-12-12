@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import { v4 as uuidv4 } from 'uuid';
 
 import { loadConfig } from './config.js';
-import { requireBearerToken } from './auth.js';
+import { authority, registerAccess } from './auth.js';
 import { openDb } from './db.js';
 import { openEventLog } from './eventLog.js';
 import { createEmptyState, getTask, listStatusDefinitions, listTasks } from './state.js';
@@ -107,11 +107,14 @@ async function main() {
   await catchUpFromLog(core, db, state);
   loadStateFromDb(db, state);
 
-  const app = fastify({ logger: true });
+  // Never record request URLs, cookies or credentials in automatic request logs.
+  const app = fastify({ logger: true, disableRequestLogging: true });
+  registerAccess(app, config);
 
   app.register(fastifyStatic, {
     root: path.join(config.repoRoot, 'web'),
     prefix: '/',
+    cacheControl: false,
     index: ['index.html']
   });
 
@@ -124,25 +127,29 @@ async function main() {
     };
   });
 
-  app.get('/v1/capabilities', async () => {
+  async function capabilities() {
     return {
       service: 'hapa-open-tasks-node',
       api_version: '0.1.0',
-      open_read: true,
-      write_auth: 'bearer',
+      open_read: false,
+      read_auth: 'bearer_or_first_party_session',
+      write_auth: 'bearer_or_first_party_session_with_csrf',
       markdown_roots: config.markdownRoots,
       storage: {
         event_log: 'hypercore',
         projection: 'sqlite'
       }
     };
-  });
+  }
+
+  app.get('/capabilities', capabilities);
+  app.get('/v1/capabilities', capabilities);
 
   app.get('/v1/system', async () => {
     return {
       ok: true,
       host: config.host,
-      port: config.port,
+      port: app.server.address()?.port || config.port,
       event_log_length: core.length,
       last_applied_seq: getLastAppliedSeq(db),
       counts: {
@@ -185,8 +192,6 @@ async function main() {
   });
 
   app.post('/v1/status-definitions', async (req, reply) => {
-    if (!requireBearerToken(req, reply, config)) return;
-
     const statusesRaw = Array.isArray(req.body?.statuses) ? req.body.statuses : null;
     if (!statusesRaw) {
       reply.code(400);
@@ -232,8 +237,6 @@ async function main() {
   });
 
   app.post('/v1/tasks', async (req, reply) => {
-    if (!requireBearerToken(req, reply, config)) return;
-
     const title = String(req.body?.title || '').trim();
     if (!title) {
       reply.code(400);
@@ -267,8 +270,6 @@ async function main() {
   });
 
   app.patch('/v1/tasks/:task_id', async (req, reply) => {
-    if (!requireBearerToken(req, reply, config)) return;
-
     const taskId = req.params.task_id;
     const prev = state.tasksById.get(taskId);
     if (!prev) {
@@ -299,8 +300,6 @@ async function main() {
   });
 
   app.post('/v1/tasks/:task_id/refs', async (req, reply) => {
-    if (!requireBearerToken(req, reply, config)) return;
-
     const taskId = req.params.task_id;
     const task = state.tasksById.get(taskId);
     if (!task) {
@@ -361,9 +360,8 @@ async function main() {
     pid: process.pid,
     host: config.host,
     port: actualPort,
-    base_url: `http://${config.host}:${actualPort}`,
-    started_at: new Date().toISOString(),
-    token_file: config.tokenFilePath
+    base_url: `http://${authority(config.host, actualPort)}`,
+    started_at: new Date().toISOString()
   });
 
   app.log.info(`Listening on ${address}`);

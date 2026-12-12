@@ -32,8 +32,6 @@ export function loadConfig() {
     .filter(Boolean)
     .map((p) => path.resolve(p));
 
-  const allowQueryToken = process.env.HAPA_OPEN_TASKS_ALLOW_QUERY_TOKEN === '1';
-
   const defaultRuntimeFilePath = path.join(repoRoot, 'artifacts', 'runtime', 'open_tasks_node_runtime.json');
   const runtimeFilePath = path.resolve(process.env.HAPA_OPEN_TASKS_RUNTIME_FILE || defaultRuntimeFilePath);
 
@@ -42,12 +40,10 @@ export function loadConfig() {
     host,
     port,
     token,
-    tokenFilePath,
     storageDir,
     coreDir,
     dbPath,
     markdownRoots,
-    allowQueryToken,
     runtimeFilePath
   };
 }
