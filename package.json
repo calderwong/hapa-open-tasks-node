@@ -2,7 +2,7 @@
   "name": "hapa-open-tasks-node",
   "private": true,
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",

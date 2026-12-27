@@ -182,11 +182,11 @@ Follow `.mind/Comms/PROTOCOL.md` when multiple agents are working in this reposi
 
 ## License and attribution
 
-Project-level license: MIT under Hapa.ai / Calder Wong. See `LICENSE`.
+[AGPL-3.0-or-later](LICENSE) with [additional terms](LICENSE-ADDITIONS.md): free to use, change and sell. Whoever passes on a changed version, or lets others use one over a network, gives them its source, and the line “Built on Hapa Open Tasks, from Hapa” stays. What was taken from here under MIT before December 27, 2026 stays MIT. Who made it, what is in it from others and what is not given: [NOTICE.md](NOTICE.md). Why this license: [Licenses and credit](https://github.com/calderwong/hapa/blob/main/docs/LICENSING.md).
 
 Third-party dependencies keep their own licenses and notices as distributed by npm; do not remove or overwrite those notices.
 
-Contributors may opt into Bananas work-contribution tracking for attribution. Bananas attribution is optional recognition/accounting metadata for contributed work; it does not change the MIT license grant unless a separate written agreement says otherwise.
+Contributors may opt into Bananas work-contribution tracking for attribution. Bananas attribution is optional recognition/accounting metadata for contributed work; it does not change the license unless a separate written agreement says otherwise.
 
 ## Open risks / sharpening conditions
 
